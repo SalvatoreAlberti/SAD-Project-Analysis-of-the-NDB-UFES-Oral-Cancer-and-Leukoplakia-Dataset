@@ -3,7 +3,7 @@
 # ================================
 
 library(dplyr)
-library(MASS)   # per regressione logistica ordinale (polr)
+
 
 PROJECT_ROOT <- normalizePath("../../../../", winslash = "/")
 DATA <- file.path(PROJECT_ROOT, "dataset")
@@ -56,29 +56,49 @@ round(prop_risk, 1)
 # Ipotesi alternativa H1:
 # Il rischio clinico dipende dal cluster morfologico
 
-alpha <- 0.05
-
-# Test χ² di indipendenza
-chi_test <- chisq.test(tab_risk, correct = FALSE)
-print(chi_test)
-
-# Decisione statistica
-if (chi_test$p.value < alpha) {
-  cat("\nDecisione: RIFIUTO H0 (p-value <", alpha, ")\n")
-} else {
-  cat("\nDecisione: NON RIFIUTO H0 (p-value >=", alpha, ")\n")
-}
 
 
-# ================================
-# 4. RESIDUI STANDARDIZZATI
-# ================================
 
-# Identificazione delle celle che contribuiscono al χ²
-std_residuals <- round(chi_test$stdres, 2)
-print(std_residuals)
 
-# Interpretazione guida:
-# residuo > +2  → sovra-rappresentazione
-# residuo < −2  → sotto-rappresentazione
+chi_quadro<-chisq.test(tab_risk, simulate.p.value = TRUE, B = 20000)
+chi_quadro$expected#dato che ci sono molti valori <5 non possiamo usare chi quadro e usiamo fisher
+
+fisher_sim <- fisher.test(tab_risk, simulate.p.value = TRUE, B = 20000)
+fisher_sim$p.value
+fisher_sim
+
+chi <- chisq.test(tab_risk, correct = FALSE)   # per ottenere la statistica chi-quadro
+chi2 <- unname(chi$statistic)
+
+n <- sum(tab_risk)
+r <- nrow(tab_risk)
+c <- ncol(tab_risk)
+
+cramers_v <- sqrt(chi2 / (n * (min(r, c) - 1)))
+cramers_v
+
+tab_tobacco<-table(df$cluster,df$tobacco_use)
+prop.table(tab_tobacco,margin = 1)*100
+
+tab_alcol<-table(df$cluster,df$alcohol_consumption)
+prop.table(tab_alcol,margin = 1)*100
+
+tab_sun<-table(df$cluster,df$sun_exposure)
+prop.table(tab_sun,margin = 1)*100
+
+tab_gender<-table(df$cluster,df$gender)
+prop.table(tab_gender,margin = 1)*100
+
+tab_localization<-table(df$cluster,df$localization)
+prop.table(tab_localization,margin = 1)*100
+
+tab_eta<-table(df$cluster,df$age_group)
+prop.table(tab_eta,margin = 1)*100
+
+tab_skin<-table(df$cluster,df$skin_color)
+prop.table(tab_skin,margin = 1)*100
+
+
+
+
 

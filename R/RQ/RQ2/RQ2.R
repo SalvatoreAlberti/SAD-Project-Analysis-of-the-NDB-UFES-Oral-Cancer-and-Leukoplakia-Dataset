@@ -42,14 +42,14 @@ if ("age_group" %in% names(df)) {
   )
 }
 
-#diagnosis, c'è associazione per fisher
+#diagnosis, c'è un trend per fisher
 tab <- table(df$cluster, df$diagnosis)
 tab
 test<-chisq.test(tab)
 test$expected
 fisher.test(tab, simulate.p.value = TRUE, B = 20000)
 
-#tobacco_use, non c'è associazione per fisher
+#tobacco_use, c'è associazione per fisher
 tab1<-table(df$cluster, df$tobacco_use)
 tab1
 test1<-chisq.test(tab1)
@@ -80,12 +80,13 @@ tab5
 test5<-chisq.test(tab5)
 test5$expected
 fisher.test(tab5, simulate.p.value = TRUE, B = 20000)
-#gender, non c'è associazione per chi quadro
+#gender, non c'è associazione per fisher
 tab6<-table(df$cluster,df$gender)
 tab6
 test6<-chisq.test(tab6)
 test6
 test6$expected
+fisher.test(tab6, simulate.p.value = TRUE, B = 20000)
 #age_group, non c'è associazione per fisher
 tab7<-table(df$cluster,df$age_group)
 tab7
@@ -104,6 +105,14 @@ chi2 <- test$statistic
 n <- sum(tab)
 r <- nrow(tab)
 c <- ncol(tab)
+
+cramers_v <- sqrt(chi2 / (n * (min(r, c) - 1)))
+cramers_v
+#forza legame tobacco_use
+chi2 <- test1$statistic
+n <- sum(tab1)
+r <- nrow(tab1)
+c <- ncol(tab1)
 
 cramers_v <- sqrt(chi2 / (n * (min(r, c) - 1)))
 cramers_v

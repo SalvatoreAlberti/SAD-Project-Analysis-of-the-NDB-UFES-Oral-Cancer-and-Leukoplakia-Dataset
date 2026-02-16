@@ -1,53 +1,72 @@
-# RQ1 - Clustering gerarchico: single linkage + distanza Jaccard
-
 library(cluster)
 library(scales)
 
-# Caricamento dati
+# ================================
+# CARICAMENTO DATI
+# ================================
+setwd("C:/Users/miche/Desktop/Progetto SAD/SAD-Project-Analysis-of-the-NDB-UFES-Oral-Cancer-and-Leukoplakia-Dataset/R/RQ/RQ1")
 PROJECT_ROOT <- normalizePath("../../../../", winslash = "/")
-DATA <- file.path(PROJECT_ROOT, "dataset") 
+DATA <- file.path(PROJECT_ROOT, "dataset")
 DATASET_ORIGINALE <- file.path(DATA, "dataset_modificato.csv")
 
 df <- read.csv(DATASET_ORIGINALE, header = TRUE, sep = ";")
 
-# Selezione variabili morfologiche
+# ================================
+# SELEZIONE VARIABILI MORFOLOGICHE (NUMERICHE)
+# ================================
+
 colonne_clustering <- c("larger_size", "numero_nuclei")
 df_clustering <- df[, colonne_clustering]
 
 df_clustering$larger_size   <- as.numeric(df_clustering$larger_size)
 df_clustering$numero_nuclei <- as.numeric(df_clustering$numero_nuclei)
 
-# Rimozione NA
+# ================================
+# RIMOZIONE NA (COERENTE)
+# ================================
+
 complete_idx <- complete.cases(df_clustering)
 df_clustering <- df_clustering[complete_idx, ]
 df_complete   <- df[complete_idx, ]
 
-# BINARIZZAZIONE (necessaria per Jaccard)
-df_binary <- data.frame(
-  larger_size   = ifelse(df_clustering$larger_size   > median(df_clustering$larger_size), 1, 0),
-  numero_nuclei = ifelse(df_clustering$numero_nuclei > median(df_clustering$numero_nuclei), 1, 0)
-)
+# ================================
+# STANDARDIZZAZIONE (FONDAMENTALE)
+# ================================
 
-# MATRICE DI DISTANZA (JACCARD)
-dist_jaccard <- daisy(df_binary, metric = "gower")  
+X <- scale(df_clustering)
 
-# CLUSTERING GERARCHICO (Legame Completo)
-hc <- hclust(dist_jaccard, method = "complete")
+# ================================
+# MATRICE DI DISTANZA EUCLIDEA
+# ================================
 
-# Dendrogramma
+dist_euclid <- dist(X, method = "euclidean")
+
+# ================================
+# CLUSTERING GERARCHICO (COMPLETE LINKAGE)
+# ================================
+
+hc <- hclust(dist_euclid, method = "median")
+
+# ================================
+# DENDROGRAMMA
+# ================================
+
 plot(
   hc,
   labels = FALSE,
   hang = -1,
-  main = "Clustering gerarchico (Complete linkage, distanza Jaccard)",
+  main = "Clustering gerarchico (Metodo della mediana, distanza euclidea)",
   xlab = "Osservazioni",
-  ylab = "Distanza"
+  ylab = "Distanza euclidea"
 )
 
-# SCELTA DEL NUMERO DI CLUSTER (Silhouette)
+# ================================
+# SCELTA NUMERO DI CLUSTER (SILHOUETTE)
+# ================================
+
 silhouette_analysis <- function(k){
   clusters <- cutree(hc, k = k)
-  sil <- silhouette(clusters, dist_jaccard)
+  sil <- silhouette(clusters, dist_euclid)
   mean(sil[, 3])
 }
 
@@ -67,27 +86,36 @@ plot(
 optimal_k <- k_values[which.max(silhouette_scores)]
 cat("Numero ottimale di cluster:", optimal_k, "\n")
 
+# ================================
 # CLUSTERING FINALE
+# ================================
+
 df_complete$cluster <- factor(cutree(hc, k = optimal_k))
 
-# TABELLA DI CONTINGENZA: CLUSTER × DIAGNOSI
+# ================================
+# CONTINGENZA CLUSTER × DIAGNOSI
+# ================================
+
 tab_cluster_diagnosi <- table(df_complete$cluster, df_complete$diagnosis)
 print(tab_cluster_diagnosi)
 
-# Percentuali per cluster
 prop.table(tab_cluster_diagnosi, margin = 1) * 100
-
-# Percentuali per diagnosi
 prop.table(tab_cluster_diagnosi, margin = 2) * 100
 
-# CENTROIDI
+# ================================
+# CENTROIDI (EUCLIDEI, COERENTI)
+# ================================
+
 centroids <- aggregate(
   cbind(larger_size, numero_nuclei) ~ cluster,
   data = df_complete,
   mean
 )
 
+# ================================
 # GRAFICO FINALE
+# ================================
+
 plot(
   df_complete$larger_size,
   df_complete$numero_nuclei,
@@ -113,54 +141,46 @@ legend(
   pch = c(rep(19, length(levels(df_complete$cluster))), 4)
 )
 
+# ================================
+# WCSS / BCSS / CALINSKI–HARABASZ (EUCLIDEI)
+# ================================
 
-# WCSS / BCSS / Calinski-Harabasz
-X <- scale(df_clustering)  # standardizzazione come nel tuo kmeans
 clusters <- as.integer(df_complete$cluster)
-
 k <- length(unique(clusters))
 n <- nrow(X)
 
-# Centroide globale
+# centroide globale
 global_centroid <- colMeans(X)
 
-# Centroidi per cluster (euclidei)
+# centroidi per cluster
 centroids_euclid <- aggregate(X, by = list(cluster = clusters), FUN = mean)
-# La prima colonna è "cluster", le altre sono le medie
-centroids_mat <- as.matrix(centroids_euclid[, -1, drop = FALSE])
+centroids_mat <- as.matrix(centroids_euclid[, -1])
 
-# WCSS: somma delle distanze quadratiche dei punti dal centroide del proprio cluster
+# WCSS
 wcss <- 0
 for (i in 1:k) {
   idx <- which(clusters == i)
   Xi <- X[idx, , drop = FALSE]
   ci <- centroids_mat[i, ]
-  wcss <- wcss + sum(rowSums((Xi - matrix(ci, nrow = nrow(Xi), ncol = ncol(Xi), byrow = TRUE))^2))
+  wcss <- wcss + sum(rowSums((Xi - matrix(ci, nrow(Xi), ncol(Xi), byrow = TRUE))^2))
 }
 
-# BCSS: tra-cluster, rispetto al centroide globale
+# BCSS
 bcss <- 0
 for (i in 1:k) {
-  idx <- which(clusters == i)
-  ni <- length(idx)
+  ni <- sum(clusters == i)
   ci <- centroids_mat[i, ]
   bcss <- bcss + ni * sum((ci - global_centroid)^2)
 }
 
-cat("Centroide Globale:", global_centroid, "\n")
+ch_index <- (bcss / (k - 1)) / (wcss / (n - k))
+
 cat("WCSS:", wcss, "\n")
 cat("BCSS:", bcss, "\n")
-
-# Indice di Calinski
-ch_index <- (bcss / (k - 1)) / (wcss / (n - k))
 cat("Indice di Calinski–Harabasz:", ch_index, "\n")
 
-
+# ================================
 # SALVATAGGIO DATASET CON CLUSTER
+# ================================
 
-
-
-# Salvataggio del dataset completo con cluster
 write.csv2(df_complete, DATASET_ORIGINALE, row.names = FALSE)
-
-cat("Dataset con cluster salvato in:", DATASET_CLUSTER, "\n")

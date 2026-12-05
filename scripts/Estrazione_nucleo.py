@@ -5,7 +5,7 @@ from inference_sdk import InferenceHTTPClient
 
 
 API_URL = "https://serverless.roboflow.com"
-API_KEY = "fu4TuA4WUwHtEumvOagj"
+API_KEY = "ROBOFLOW_API_KEY"
 WORKSPACE = "salvatore-zfksp"
 WORKFLOW_ID = "custom-workflow-2"
 
